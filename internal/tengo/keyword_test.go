@@ -216,6 +216,10 @@ func (s TengoIntegrationSuite) TestFlavorReservedWords(t *testing.T) {
 				continue
 			} else if (word == "master_demote_to_replica" || word == "master_demote_to_slave") && flavor.MinMariaDB(10, 10) {
 				continue
+			} else if word == "row_number" && flavor.MinMariaDB(10, 11) {
+				continue
+			} else if word == "to_date" && flavor.MinMariaDB(12, 3) {
+				continue
 			} else if (word == "clustering" || word == "percona_sequence_table") && flavor.IsPercona() {
 				continue
 			}
