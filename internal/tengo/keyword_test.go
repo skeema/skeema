@@ -202,6 +202,8 @@ func (s TengoIntegrationSuite) TestFlavorReservedWords(t *testing.T) {
 			// Check for known special cases involving point releases or variants; our
 			// current logic does not handle that level of granularity since there's not
 			// enough benefit to users in order to justify the extra complexity
+			// TODOv2: this list keeps growing, revisit with pointReleaseMap support for
+			// reserved words
 			if word == "intersect" && flavor.IsMySQL(8, 0) && flavor.Version[2] < 31 {
 				continue
 			} else if word == "master_ssl_verify_server_cert" && flavor.MinMariaDB(11, 8) && !flavor.MinMariaDB(12, 2) {
@@ -211,6 +213,10 @@ func (s TengoIntegrationSuite) TestFlavorReservedWords(t *testing.T) {
 			} else if (word == "parallel" || word == "manual") && flavor.MinMySQL(8, 2) {
 				continue
 			} else if (word == "master_demote_to_replica" || word == "master_demote_to_slave") && flavor.MinMariaDB(10, 10) {
+				continue
+			} else if word == "row_number" && flavor.MinMariaDB(10, 11) {
+				continue
+			} else if word == "to_date" && (flavor.IsMariaDB(12, 3) || flavor.IsMariaDB(13, 0)) {
 				continue
 			} else if (word == "clustering" || word == "percona_sequence_table") && flavor.IsPercona() {
 				continue

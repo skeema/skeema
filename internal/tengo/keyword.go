@@ -375,6 +375,7 @@ var (
 	oldestMariaDB = Flavor{Vendor: VendorMariaDB, Version: OldestSupportedMariaDBVersion}
 	mariaDB106    = Flavor{Vendor: VendorMariaDB, Version: Version{10, 6, AnyPatch}}
 	mariaDB107    = Flavor{Vendor: VendorMariaDB, Version: Version{10, 7, AnyPatch}}
+	mariaDB1011   = Flavor{Vendor: VendorMariaDB, Version: Version{10, 11, AnyPatch}}
 	mariaDB113    = Flavor{Vendor: VendorMariaDB, Version: Version{11, 3, AnyPatch}}
 	mariaDB117    = Flavor{Vendor: VendorMariaDB, Version: Version{11, 7, AnyPatch}}
 	mariaDB118    = Flavor{Vendor: VendorMariaDB, Version: Version{11, 8, AnyPatch}}
@@ -430,7 +431,7 @@ var reservedWordsAddedInFlavor = map[string][]Flavor{
 	"virtual":         {oldestMySQL}, // added in MySQL 5.7
 	"window":          {oldestMySQL}, // added in MySQL 8.0; see comment above re: omitting contextual MariaDB case
 
-	"row_number": {oldestMySQL, mariaDB107}, // added in MySQL 8.0 and MariaDB 10.7
+	"row_number": {oldestMySQL, mariaDB107}, // added in MySQL 8.0 and MariaDB 10.7; un-reserved in MariaDB 10.11.20, 11.4.14, 11.8.10, 12.3.4, 13.1+
 
 	"qualify":     {mySQL83},
 	"tablesample": {mySQL84},
@@ -475,7 +476,6 @@ var reservedWordsAddedInFlavor = map[string][]Flavor{
 	"vector":           {mariaDB117},
 	"conversion":       {mariaDB123},
 	"current_path":     {mariaDB123},
-	"to_date":          {mariaDB123},
 
 	// These next two effectively became reserved in MariaDB 10.10, but this was
 	// considered a bug per MDEV-41927 with a Nov 2026 fix merged into 10.11,
@@ -486,6 +486,10 @@ var reservedWordsAddedInFlavor = map[string][]Flavor{
 	// "master_demote_to_replica": {mariaDB1010},
 	// "master_demote_to_slave":   {mariaDB1010},
 
+	// This next one was initially reserved in MariaDB 12.3 and 13.0, but then
+	// considered a bug per MDEV-41657 and un-reserved in 12.3.4 and 13.1. It is
+	// not currently tracked as reserved here due to that period being so brief.
+	// "to_date":          {mariaDB123},
 }
 
 // These words were reserved for long periods and then eventually un-reserved.
@@ -499,8 +503,9 @@ var reservedWordsAddedInFlavor = map[string][]Flavor{
 // revisited if it occurs for a more common keyword in the future.
 var reservedWordsRemovedInFlavor = map[string][]Flavor{
 	"master_bind":                   {mySQL84},
-	"master_ssl_verify_server_cert": {mySQL84, mariaDB118}, // see comment above re: MariaDB versioning
+	"master_ssl_verify_server_cert": {mySQL84, mariaDB118}, // see comment above re: MariaDB versioning (11.8.6, 12.2+; MDEV-38194)
 	"database":                      {mariaDB106},
 	"schema":                        {mariaDB106},
 	"accessible":                    {mariaDB120},
+	"row_number":                    {mariaDB1011}, // see comment above re: MariaDB versioning (10.11.20, 11.4.14, 11.8.10, 12.3.4, 13.1+; MDEV-41566)
 }
