@@ -25,18 +25,17 @@ func init() {
 }
 
 func charsetChecker(table *tengo.Table, createStatement string, _ *tengo.Schema, opts *Options) []Note {
-	// If utf8mb3 is on the allow-list, ensure its alias utf8 is as well, and vice
-	// versa. This is intended to handle MySQL 8.0.24+ and MariaDB 10.6+ which have
-	// started to change how these aliases work.
-	allowUTF8 := opts.IsAllowed("charset", "utf8")
-	allowUTF8mb3 := opts.IsAllowed("charset", "utf8mb3")
-	if (allowUTF8 && !allowUTF8mb3) || (allowUTF8mb3 && !allowUTF8) {
+	// In ancient flavors where I_S and/or SHOW CREATE still used "utf8" for the
+	// the legacy 3-byte utf8mb3 character set, automatically add "utf8" to the
+	// allow-list if "utf8mb3" is on it. Skeema v1 did this in *both* directions
+	// for *all* flavors; however that is no longer viable now that MariaDB 13.1
+	// remaps utf8 to utf8mb4. So the new Skeema v2 approach is for users to only
+	// ever specify it in Skeema config as "utf8mb3", and this logic correctly
+	// remaps it for very old flavors that still internally call it "utf8" in
+	// metadata.
+	if opts.IsAllowed("charset", "utf8mb3") && !opts.flavor.MinMySQL(8, 0, 30) && !opts.flavor.MinMariaDB(10, 6) && !opts.IsAllowed("charset", "utf8") {
 		allowList := opts.AllowList("charset")
-		if !allowUTF8 {
-			allowList = append(allowList, "utf8")
-		} else {
-			allowList = append(allowList, "utf8mb3")
-		}
+		allowList = append(allowList, "utf8")
 		opts.RuleConfig["charset"] = allowList
 	}
 
