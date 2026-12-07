@@ -89,15 +89,24 @@ func (t *Table) GeneratedCreateStatement(flavor Flavor) string {
 	if t.NextAutoIncrement > 1 {
 		autoIncClause = fmt.Sprintf(" AUTO_INCREMENT=%d", t.NextAutoIncrement)
 	}
-	var createOptions string
+	var createOptions, engineSpecificOptions string
 	if t.CreateOptions != "" {
-		createOptions = " " + t.CreateOptions
+		if t.CreateOptions[0] == '`' {
+			engineSpecificOptions = " " + t.CreateOptions
+		} else if !flavor.IsMariaDB() {
+			createOptions = " " + t.CreateOptions
+		} else if pos := strings.Index(t.CreateOptions, " `"); pos == -1 {
+			createOptions = " " + t.CreateOptions
+		} else {
+			createOptions = " " + t.CreateOptions[0:pos]
+			engineSpecificOptions = t.CreateOptions[pos:] // includes leading space already
+		}
 	}
 	var comment string
 	if t.Comment != "" {
-		comment = fmt.Sprintf(" COMMENT='%s'", EscapeValueForCreateTable(t.Comment))
+		comment = " " + t.commentClause(flavor)
 	}
-	result := fmt.Sprintf("CREATE TABLE %s (\n  %s\n)%s%s ENGINE=%s%s %s%s%s%s",
+	result := fmt.Sprintf("CREATE TABLE %s (\n  %s\n)%s%s ENGINE=%s%s %s%s%s%s%s",
 		EscapeIdentifier(t.Name),
 		strings.Join(defs, ",\n  "),
 		tablespaceClause,
@@ -107,6 +116,7 @@ func (t *Table) GeneratedCreateStatement(flavor Flavor) string {
 		t.defaultCharSetClause(flavor),
 		createOptions,
 		comment,
+		engineSpecificOptions,
 		t.Partitioning.Definition(flavor),
 	)
 	return result
@@ -124,6 +134,13 @@ func (t *Table) defaultCharSetClause(flavor Flavor) string {
 		collate = " COLLATE=" + t.Collation
 	}
 	return "DEFAULT CHARSET=" + charSet + collate
+}
+
+func (t *Table) commentClause(_ Flavor) string {
+	if t.Comment == "" {
+		return ""
+	}
+	return "COMMENT='" + EscapeValueForCreateTable(t.Comment) + "'"
 }
 
 // UnpartitionedCreateStatement returns the table's CREATE statement without
