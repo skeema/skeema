@@ -10,6 +10,20 @@ CREATE TABLE sys_ver_simple (
   PRIMARY KEY (id)
 ) WITH SYSTEM VERSIONING;
 
+CREATE TABLE sys_ver_with_comment (
+  id int unsigned not null auto_increment,
+  name varchar(80),
+  points int,
+  PRIMARY KEY (id)
+) COMMENT='hmm' WITH SYSTEM VERSIONING;
+
+CREATE TABLE sys_ver_with_opts (
+  id int unsigned not null auto_increment,
+  name varchar(80),
+  points int,
+  PRIMARY KEY (id)
+) ROW_FORMAT=dynamic PAGE_COMPRESSED=0 COMMENT='hmm' WITH SYSTEM VERSIONING;
+
 CREATE TABLE sys_ver_expl_period_unsupported_diff (
   id int unsigned not null auto_increment,
   name varchar(80),

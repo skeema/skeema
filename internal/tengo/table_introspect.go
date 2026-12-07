@@ -67,7 +67,7 @@ func introspectTables(ctx context.Context, insp *introspector) error {
 			// parsed out of SHOW CREATE TABLE anyway; it is only set here as a fallback
 			if before, after, ok := strings.Cut(table.CreateOptions, "PARTITIONED"); ok {
 				havePartitions = true
-				table.CreateOptions = strings.TrimSpace(strings.TrimSpace(before) + " " + strings.TrimSpace(after))
+				table.CreateOptions = strings.TrimSpace(before + strings.TrimSpace(after))
 			}
 		}
 		tables = append(tables, table)
@@ -691,29 +691,31 @@ func fixForeignKeyOrder(t *Table) {
 
 // Table options in information_schema have several discrepancies relative to
 // SHOW CREATE TABLE, so this function attempts to parse the value from SHOW
-// CREATE TABLE.
+// CREATE TABLE. If it fails, it leaves the information_schema version alone.
 func fixTableCreateOptions(t *Table, flavor Flavor) {
 	// In SHOW CREATE TABLE, options start right after the default charset clause.
 	// After options, typically it's end-of-string, but could instead be a COMMENT
-	// clause, WITH SYSTEM VERSIONING clause, or a newline before a PARTITION BY
-	// clause.
-	charSetClause := t.defaultCharSetClause(flavor)
-	start := strings.Index(t.CreateStatement, charSetClause) + len(charSetClause) + 1
-	end := len(t.CreateStatement)
-	if t.Comment != "" {
-		end = strings.Index(t.CreateStatement[start:], " COMMENT='") + start
-	} else if t.SystemVersioned {
-		end = strings.Index(t.CreateStatement[start:], " WITH SYSTEM VERSIONING") + start
-	} else if t.Partitioning != nil {
-		end = strings.IndexRune(t.CreateStatement[start:], '\n') + start
+	// clause, MariaDB WITH SYSTEM VERSIONING clause, or a newline before a
+	// PARTITION BY clause. In MariaDB, some options are backtick-wrapped and those
+	// actually come AFTER the comment clause.
+	_, s, ok := strings.Cut(t.CreateStatement, t.defaultCharSetClause(flavor)+" ")
+	if !ok { // No space after charset clause (meaning no options), or cannot parse
+		return
 	}
-
-	// Above calls to strings.Index should always return correct results with SHOW
-	// CREATE TABLE behavior from all known server versions, but validate anyway
-	// just for robustness. If this somehow fails, we just leave CreateOptions
-	// as-is, potentially resulting in the table being unsupported for diffs.
-	if start > len(charSetClause) && start < end {
-		t.CreateOptions = t.CreateStatement[start:end]
+	if t.SystemVersioned {
+		s, _, _ = strings.Cut(s, "WITH SYSTEM VERSIONING")
+		s = strings.TrimSpace(s)
+	} else if t.Partitioning != nil {
+		s, _, _ = strings.Cut(s, "\n")
+	}
+	if t.Comment == "" {
+		t.CreateOptions = s
+	} else if flavor.IsMariaDB() { // MariaDB: options may appear before and/or after COMMENT clause
+		commentClause := t.commentClause(flavor)
+		before, after, _ := strings.Cut(s, commentClause)
+		t.CreateOptions = strings.TrimSpace(before + strings.TrimSpace(after))
+	} else { // non-MariaDB: all options come before COMMENT
+		t.CreateOptions, _, _ = strings.Cut(s, " COMMENT='")
 	}
 }
 
