@@ -91,7 +91,8 @@ func TestColumnEquivalent(t *testing.T) {
 	b.Default = ""
 	assertEquivalent(false)
 
-	// Test situations involving utf8 vs utf8mb3
+	// Test situations involving utf8 vs utf8mb3 being equivalent in terms of I_S
+	// metadata across server versions
 	*b = *a
 	b.CharSet, b.Collation = "utf8", "utf8_general_ci"
 	assertEquivalent(false)

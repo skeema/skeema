@@ -165,6 +165,9 @@ func flavorTestFiles(flavor Flavor) []string {
 		if flavor.MinMariaDB(11, 7) { // vectors and vector indexes
 			result = append(result, "vector-maria117.sql")
 		}
+		if flavor.MinMariaDB(13, 1) { // INTERVAL partitioning; AHI table and index options
+			result = append(result, "misc-maria131.sql")
+		}
 	}
 
 	for n := range result {

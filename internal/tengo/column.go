@@ -190,7 +190,7 @@ func (c *Column) Equivalent(other *Column) bool {
 }
 
 func charsetsEquivalent(a, b string) bool {
-	// Account for flavor differences in how utf8mb3 is expressed
+	// Account for flavor differences in how utf8mb3 is expressed in I_S metadata
 	return (a == b) || (a == "utf8mb3" && b == "utf8") || (a == "utf8" && b == "utf8mb3")
 }
 
@@ -199,6 +199,7 @@ func collationsEquivalent(a, b string) bool {
 		return true
 	}
 	// Account for flavor differences in how utf8mb3's collations are expressed
+	// in I_S metadata
 	aCharset, aRest, _ := strings.Cut(a, "_")
 	bCharset, bRest, _ := strings.Cut(b, "_")
 	if aRest != bRest {

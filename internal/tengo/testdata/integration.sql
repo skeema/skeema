@@ -14,7 +14,7 @@ CREATE TABLE actor (
 	PRIMARY KEY (actor_id),
 	UNIQUE KEY idx_ssn (ssn),
 	KEY idx_actor_name (last_name(10),first_name(1))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 
 # Keep this in sync with tengo_test.go's anotherTable()
 CREATE TABLE actor_in_film (

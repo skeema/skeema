@@ -18,7 +18,7 @@ type Index struct {
 	Comment        string      `json:"comment,omitempty"`
 	Type           string      `json:"type"`
 	FullTextParser string      `json:"parser,omitempty"`
-	Attributes     string      `json:"attributes,omitempty"` // For MariaDB vector indexes; stored as string but compared more intelligently
+	Attributes     string      `json:"attributes,omitempty"` // MariaDB index options, stored as string but compared more intelligently
 }
 
 // IndexPart represents an individual indexed column or expression. Each index
@@ -100,7 +100,7 @@ func (idx *Index) sameParts(other *Index) bool {
 // properly accounting for attribute default values and ignoring ordering,
 // quoting, and casing.
 func (idx *Index) sameAttributes(other *Index) bool {
-	if idx.Attributes == other.Attributes { // fast path for non-vectors and default vectors
+	if idx.Attributes == other.Attributes { // fast path for most common case
 		return true
 	}
 	attrStringToMap := func(index *Index) map[string]string {
@@ -144,6 +144,9 @@ func (idx *Index) Equivalent(other *Index) bool {
 // primary key or an exactly equivalent unique index; another unique index with
 // more cols may coexist due to the desired constraint semantics. A primary key
 // is never redundant to another index.
+// Note that MariaDB index options are currently only considered for vector
+// indexes; as of 13.1, non-vector indexes can only have AHI-related options
+// which aren't relevant to this logic, but this may change in the future.
 func (idx *Index) RedundantTo(other *Index) bool {
 	if idx == nil || other == nil {
 		return false

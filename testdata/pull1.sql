@@ -9,7 +9,7 @@ CREATE TABLE widget_counts (
   cnt int unsigned,
   PRIMARY KEY (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
-ALTER DATABASE analytics CHARACTER SET utf8 COLLATE utf8_swedish_ci;
+ALTER DATABASE analytics CHARACTER SET utf8mb3 COLLATE utf8mb3_swedish_ci;
 
 CREATE DATABASE archives CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 use archives

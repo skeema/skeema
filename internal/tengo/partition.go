@@ -29,6 +29,7 @@ type TablePartitioning struct {
 	Partitions         []*Partition      `json:"partitions"`
 	ForcePartitionList PartitionListMode `json:"forcePartitionList,omitempty"`
 	AlgoClause         string            `json:"algoClause,omitempty"` // full text of optional ALGORITHM clause for KEY or LINEAR KEY
+	Interval           string            `json:"interval,omitempty"`   // MariaDB 13.1+ automatic partition creation feature
 }
 
 // Definition returns the overall partitioning definition for a table.
@@ -53,7 +54,7 @@ func (tp *TablePartitioning) Definition(flavor Flavor) string {
 		for n, p := range tp.Partitions {
 			pdefs[n] = p.Definition(flavor, tp.Method)
 		}
-		partitionsClause = fmt.Sprintf("\n(%s)", strings.Join(pdefs, ",\n "))
+		partitionsClause = "\n(" + strings.Join(pdefs, ",\n ") + ")"
 	} else if plMode == PartitionListCount {
 		partitionsClause = fmt.Sprintf("\nPARTITIONS %d", len(tp.Partitions))
 	}
@@ -70,15 +71,18 @@ func (tp *TablePartitioning) Definition(flavor Flavor) string {
 	return "\n" + opener + " PARTITION BY " + tp.partitionBy(flavor) + partitionsClause + closer
 }
 
-// partitionBy returns the partitioning method and expression, formatted to
-// match SHOW CREATE TABLE's extremely arbitrary, completely inconsistent way.
+// partitionBy returns the partitioning method and expression portion of the
+// CREATE TABLE, but without any partition list
 func (tp *TablePartitioning) partitionBy(flavor Flavor) string {
-	method, expr := fmt.Sprintf("%s ", tp.Method), tp.Expression
+	var method, expr, interval string
 
+	// SHOW CREATE TABLE spaces this very oddly
 	if tp.Method == "RANGE COLUMNS" {
 		method = "RANGE  COLUMNS"
 	} else if tp.Method == "LIST COLUMNS" {
 		method = "LIST  COLUMNS"
+	} else {
+		method = tp.Method + " "
 	}
 
 	// MySQL normally omits the backticks around column names in the partitioning
@@ -87,10 +91,16 @@ func (tp *TablePartitioning) partitionBy(flavor Flavor) string {
 	// a keyword (even if not a *reserved* word) or contains special characters.
 	// See https://github.com/skeema/skeema/issues/199
 	if flavor.IsMySQL() && (strings.HasSuffix(tp.Method, "COLUMNS") || strings.HasSuffix(tp.Method, "KEY")) {
-		expr = strings.ReplaceAll(expr, "`", "")
+		expr = strings.ReplaceAll(tp.Expression, "`", "")
+	} else {
+		expr = tp.Expression
 	}
 
-	return method + tp.AlgoClause + "(" + expr + ")"
+	if tp.Interval != "" {
+		interval = " INTERVAL " + tp.Interval
+	}
+
+	return method + tp.AlgoClause + "(" + expr + ")" + interval
 }
 
 // Diff returns a set of differences between this TablePartitioning and another
@@ -168,20 +178,20 @@ func (p *Partition) Definition(flavor Flavor, method string) string {
 	if method == "RANGE" && p.Values == "MAXVALUE" {
 		values = "VALUES LESS THAN MAXVALUE "
 	} else if strings.Contains(method, "RANGE") {
-		values = fmt.Sprintf("VALUES LESS THAN (%s) ", p.Values)
+		values = "VALUES LESS THAN (" + p.Values + ") "
 	} else if strings.Contains(method, "LIST") {
-		values = fmt.Sprintf("VALUES IN (%s) ", p.Values)
+		values = "VALUES IN (" + p.Values + ") "
 	}
 
 	var dataDir string
 	if p.DataDir != "" {
-		dataDir = fmt.Sprintf("DATA DIRECTORY = '%s' ", p.DataDir) // any necessary escaping is already present in p.DataDir
+		dataDir = "DATA DIRECTORY = '" + p.DataDir + "' " // any necessary escaping is already present in p.DataDir
 	}
 
 	var comment string
 	if p.Comment != "" {
-		comment = fmt.Sprintf("COMMENT = '%s' ", EscapeValueForCreateTable(p.Comment))
+		comment = "COMMENT = '" + EscapeValueForCreateTable(p.Comment) + "' "
 	}
 
-	return fmt.Sprintf("PARTITION %s %s%s%sENGINE = %s", name, values, dataDir, comment, p.Engine)
+	return "PARTITION " + name + " " + values + dataDir + comment + "ENGINE = " + p.Engine
 }

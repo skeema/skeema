@@ -381,6 +381,7 @@ var (
 	mariaDB118    = Flavor{Vendor: VendorMariaDB, Version: Version{11, 8, AnyPatch}}
 	mariaDB120    = Flavor{Vendor: VendorMariaDB, Version: Version{12, 0, AnyPatch}}
 	mariaDB123    = Flavor{Vendor: VendorMariaDB, Version: Version{12, 3, AnyPatch}}
+	mariaDB131    = Flavor{Vendor: VendorMariaDB, Version: Version{13, 1, AnyPatch}}
 )
 
 // Mapping of lowercased reserved words to the flavor(s) that added them. A
@@ -476,6 +477,7 @@ var reservedWordsAddedInFlavor = map[string][]Flavor{
 	"vector":           {mariaDB117},
 	"conversion":       {mariaDB123},
 	"current_path":     {mariaDB123},
+	"deny":             {mariaDB131},
 
 	// These next two effectively became reserved in MariaDB 10.10, but this was
 	// considered a bug per MDEV-41927 with a Nov 2026 fix merged into 10.11,

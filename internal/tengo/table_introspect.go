@@ -806,6 +806,15 @@ func fixPartitioningEdgeCases(t *Table, flavor Flavor) {
 		}
 	}
 
+	// MariaDB 13.1+ INTERVAL feature for automatic new partitions is present in
+	// SHOW CREATE TABLE but not exposed in information_schema; see MDEV-42869
+	if t.Partitioning.Method == "RANGE COLUMNS" && flavor.MinMariaDB(13, 1) && strings.Contains(t.CreateStatement, ") INTERVAL ") {
+		base := t.Partitioning.partitionBy(flavor) + " INTERVAL "
+		if pos := strings.Index(t.CreateStatement, base); pos > -1 {
+			t.Partitioning.Interval, _, _ = strings.Cut(t.CreateStatement[pos+len(base):], "\n")
+		}
+	}
+
 	// Process DATA DIRECTORY clauses, which are easier to parse from SHOW CREATE
 	// TABLE instead of information_schema.innodb_sys_tablespaces.
 	if (t.Partitioning.ForcePartitionList == PartitionListDefault || t.Partitioning.ForcePartitionList == PartitionListExplicit) &&

@@ -168,6 +168,9 @@ func (s SkeemaIntegrationSuite) TestLowerCaseTableNames2(t *testing.T) {
 	}
 
 	// Create an instance with lctn=2
+	// Note that current behavior of imageForFlavor won't respect explicit patch
+	// numbers! This can cause spurious test failures, e.g. when testing old patches of
+	// MySQL 8.0 that still have int display widths.
 	opts := tengo.DockerizedInstanceOptions{
 		Name:                strings.Replace(s.d.ContainerName(), "skeema-test-", "skeema-test-lctn2-", 1),
 		Image:               imageForFlavor(t, s.d.Flavor()),

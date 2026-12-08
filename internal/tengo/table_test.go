@@ -1274,16 +1274,21 @@ func TestTableAlterChangeCharSet(t *testing.T) {
 	assertChangeCharSet(&from, &to, "DEFAULT CHARACTER SET = latin1 COLLATE = latin1_general_ci")
 	assertChangeCharSet(&to, &from, "DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci")
 
-	// Confirm "utf8" and "utf8mb3" are treated as identical, but generate a blank
-	// TableAlterClause since the SHOW CREATEs may legitimately differ if comparing
-	// tables introspected from different flavors/versions
+	// In terms of I_S metadata, confirm "utf8" and "utf8mb3" are treated as
+	// identical, but generate a blank TableAlterClause since the SHOW CREATEs may
+	// legitimately differ if comparing tables introspected from different
+	// flavors/versions. (Note: Although MariaDB 13.1+ changes the "utf8" alias to
+	// now be utf8mb4, that doesn't affect the underlying logic because I_S
+	// metadata won't ever return "utf8" in MariaDB 10.6+)
 	from = getTableWithCharSet("utf8", "utf8_general_ci")
 	to = getTableWithCharSet("utf8mb3", "utf8_general_ci")
 	assertChangeCharSet(&from, &to, "")
 	to = getTableWithCharSet("utf8mb3", "utf8mb3_general_ci")
 	assertChangeCharSet(&from, &to, "")
 
-	// Confirm "utf8" and "utf8mb4" are not treated as identical
+	// In terms of I_S metadata, confirm "utf8" and "utf8mb4" are not treated as
+	// identical. (But again see note from previous comment re: doesn't affect
+	// whether modern flavors remap the alias.)
 	to = getTableWithCharSet("utf8mb4", "utf8mb4_general_ci")
 	assertChangeCharSet(&from, &to, "DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci")
 }

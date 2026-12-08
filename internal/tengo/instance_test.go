@@ -848,9 +848,9 @@ func (s TengoIntegrationSuite) TestInstanceAlterSchema(t *testing.T) {
 	assertNoError("testcharcoll", "utf8mb4", "utf8mb4_unicode_ci", "utf8mb4", "utf8mb4_unicode_ci")
 
 	// Test known error conditions
-	assertError("testing", "badcharset", "badcollation")    // charset and collation are invalid
-	assertError("testcharset", "utf8", "latin1_swedish_ci") // charset and collation do not match
-	assertError("nonexistent", "utf8mb4", "")               // schema does not actually exist in instance
+	assertError("testing", "badcharset", "badcollation")       // charset and collation are invalid
+	assertError("testcharset", "utf8mb3", "latin1_swedish_ci") // charset and collation do not match
+	assertError("nonexistent", "utf8mb4", "")                  // schema does not actually exist in instance
 
 	// Test successful alters
 	assertNoError("testcharset", "", "utf8mb4_unicode_ci", "utf8mb4", "utf8mb4_unicode_ci")
