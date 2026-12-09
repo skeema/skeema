@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 
+	log "github.com/sirupsen/logrus"
 	"github.com/skeema/mybase"
 	"github.com/skeema/skeema/internal/fs"
 	"github.com/skeema/skeema/internal/tengo"
@@ -164,6 +165,16 @@ func OptionsForDir(dir *fs.Dir) (*Options, error) {
 		}
 		if ruleConfig != nil {
 			opts.RuleConfig[name] = ruleConfig
+		}
+
+		// Special case for allow-charset in Skeema v1: warn about inclusion of "utf8"
+		// as this alias is deprecated and won't function in v2
+		if name == "charset" {
+			for _, allowedValue := range ruleConfig.([]string) {
+				if strings.EqualFold(allowedValue, "utf8") {
+					log.Warnf("Option allow-charset is configured to include \"utf8\", which is deprecated. Database server vendors are transitioning this alias from utf8mb3 to utf8mb4, making it ambiguous in Skeema configuration. To allow use of the legacy three-byte charset, specify it only as \"utf8mb3\" in allow-charset. Using \"utf8\" here will stop functioning in Skeema v2.")
+				}
+			}
 		}
 	}
 
