@@ -397,12 +397,12 @@ func (instance *Instance) hydrateVars(db *sql.DB, lock bool) (err error) {
 	start := time.Now()
 	row := conn.QueryRowContext(ctx, query)
 	instance.latency = time.Since(start)
-	var versionComment, version, sqlMode string
+	var versionComment, version, sqlMode, ahiEnabled string
 	var maxUserConns, maxConns int
 	err = row.Scan(&versionComment, &version, &sqlMode,
 		&instance.waitTimeout, &instance.lockWaitTimeout,
 		&maxUserConns, &maxConns,
-		&instance.lowerCaseNames, &instance.ahiEnabled)
+		&instance.lowerCaseNames, &ahiEnabled)
 	if err != nil {
 		return err
 	}
@@ -415,6 +415,17 @@ func (instance *Instance) hydrateVars(db *sql.DB, lock bool) (err error) {
 		instance.maxUserConns = maxUserConns
 	} else {
 		instance.maxUserConns = maxConns
+	}
+	// Although Skeema v1 does not fully support MariaDB 13+, this v2 change has
+	// been backported to allow v1 to communicate with 13.1+ servers:
+	// MariaDB 13.1+ changes innodb_adaptive_hash_index variable to an enum, so we
+	// have to scan it into a string and convert it. MySQL and pre-13.1 MariaDB
+	// will return string values of "0" or "1"; 13.1+ will return string values as
+	// "OFF", "ON", or "IF_SPECIFIED". We intentionally treat "IF_SPECIFIED" as
+	// false for purposes of instance.ahiEnabled, assuming most tables won't use
+	// it.
+	if ahiEnabled == "1" || ahiEnabled == "ON" {
+		instance.ahiEnabled = true
 	}
 	return nil
 }

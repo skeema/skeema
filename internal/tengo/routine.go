@@ -357,7 +357,7 @@ func introspectRoutines(ctx context.Context, insp *introspector) error {
 	// a case-insensitive comparison using a COLLATE clause.
 	var lctn2Collation string
 	if insp.instance.NameCaseMode() == NameCaseInsensitive && flavor.MinMariaDB(10, 11, 13) {
-		lctn2Collation = " COLLATE utf8_general_ci"
+		lctn2Collation = " COLLATE utf8mb3_general_ci"
 	}
 
 	// When querying routines from information_schema, we exclude routines that the

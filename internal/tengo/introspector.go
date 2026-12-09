@@ -92,7 +92,7 @@ func IntrospectSchemas(ctx context.Context, instance *Instance, opts Introspecti
 		// https://dev.mysql.com/doc/refman/8.0/en/charset-collation-information-schema.html
 		var lctn2Collation string
 		if instance.NameCaseMode() == NameCaseInsensitive {
-			lctn2Collation = " COLLATE utf8_general_ci"
+			lctn2Collation = " COLLATE utf8mb3_general_ci"
 		}
 		placeholders := make([]string, len(opts.SchemaNames))
 		for n := range opts.SchemaNames {
