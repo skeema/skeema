@@ -27,7 +27,7 @@ CREATE TABLE ft_test (
 	id int unsigned not null auto_increment,
 	body varchar(2000),
 	PRIMARY KEY (id),
-	/*!50601 FULLTEXT */ KEY ftbody (body)
+	FULLTEXT KEY ftbody (body)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
 # MySQL 8 handles these incorrectly in information_schema, so this tests

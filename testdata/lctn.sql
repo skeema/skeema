@@ -17,8 +17,8 @@ CREATE TABLE `Posts` (
   `ID` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `UserID` bigint(20) unsigned NOT NULL,
   `Body` text,
-  `CreatedAt` datetime /*!50601 DEFAULT CURRENT_TIMESTAMP*/,
-  `EditedAt` datetime /*!50601 DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP*/,
+  `CreatedAt` datetime DEFAULT CURRENT_TIMESTAMP,
+  `EditedAt` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`ID`),
   KEY `UserCreated` (`UserID`,`CreatedAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
