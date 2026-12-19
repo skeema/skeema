@@ -29,6 +29,7 @@ func introspectTables(ctx context.Context, insp *introspector) error {
 	defer rows.Close()
 
 	var tables []*Table
+	var sequences []*Sequence
 	var havePartitions bool
 	haveAltType := make(map[string]bool, 4)
 	for rows.Next() {
@@ -37,7 +38,18 @@ func introspectTables(ctx context.Context, insp *introspector) error {
 		if err := rows.Scan(&name, &typ, &comment, &engine, &collation, &createOpts); err != nil {
 			return fmt.Errorf("Error querying information_schema.tables for schema %s: %w", insp.schema.Name, err)
 		}
-		if typ != "BASE TABLE" && typ != "SYSTEM VERSIONED" {
+
+		if typ == "SEQUENCE" {
+			// Initial partially-populated Sequence values are created here because the
+			// storage engine and comment fields are not exposed elsewhere (not even in
+			// MariaDB 11.5+'s information_schema.sequences)
+			sequences = append(sequences, &Sequence{
+				Name:    name,
+				Engine:  engine.String,
+				Comment: comment,
+			})
+			continue
+		} else if typ != "BASE TABLE" && typ != "SYSTEM VERSIONED" {
 			haveAltType[typ] = true
 			continue
 		}
@@ -77,8 +89,9 @@ func introspectTables(ctx context.Context, insp *introspector) error {
 	}
 
 	insp.schema.Tables = tables
+	insp.schema.Sequences = sequences
 
-	subtasks := make([]introspectorTask, 0, len(haveAltType)+len(tables)+5)
+	subtasks := make([]introspectorTask, 0, len(haveAltType)+len(tables)+len(sequences)+5)
 	for ttype := range haveAltType {
 		if task, ok := altTableTypeTasks[ttype]; ok {
 			subtasks = append(subtasks, task)
@@ -86,6 +99,9 @@ func introspectTables(ctx context.Context, insp *introspector) error {
 	}
 	for _, t := range tables {
 		subtasks = append(subtasks, t.introspectShowCreate)
+	}
+	for _, seq := range sequences {
+		subtasks = append(subtasks, seq.introspect)
 	}
 	if len(tables) > 0 {
 		subtasks = append(subtasks,
@@ -154,10 +170,14 @@ func fixupTables(schema *Schema, flavor Flavor) {
 			fixFulltextIndexParsers(t, flavor)
 		}
 		// Fix problems with I_S data for default expressions as well as functional
-		// indexes in MySQL
+		// indexes in MySQL; meanwhile in MariaDB, adjust default expressions using
+		// sequence nextval to avoid schema-name qualifiers and patch SHOW CREATE to
+		// match
 		if flavor.IsMySQL() {
 			fixDefaultExpression(t, flavor)
 			fixIndexExpression(t, flavor)
+		} else if flavor.IsMariaDB() {
+			fixDefaultSequenceNextval(t, schema.Name)
 		}
 		// Fix shortcoming in I_S data for check constraints
 		if len(t.Checks) > 0 {
@@ -936,6 +956,25 @@ func fixIndexExpression(t *Table, flavor Flavor) {
 				exprParts[n-1].Expression = matches[n]
 			}
 		}
+	}
+}
+
+// fixDefaultSequenceNextval adjusts columns with a default value expression
+// using nextval on a MariaDB sequence to remove any same-schema qualifier, and
+// then patches the memoized SHOW CREATE TABLE value to match. Without this fix,
+// CREATE TABLE statements are non-portable to other schemas. (This is
+// effectively a Skeema-specific workaround for MariaDB open issue MDEV-30155.)
+func fixDefaultSequenceNextval(t *Table, schemaName string) {
+	prefix := "nextval(" + EscapeIdentifier(schemaName) + "."
+	var found bool
+	for _, col := range t.Columns {
+		if rest, ok := strings.CutPrefix(col.Default, prefix); ok {
+			col.Default = "nextval(" + rest
+			found = true
+		}
+	}
+	if found {
+		t.CreateStatement = strings.ReplaceAll(t.CreateStatement, prefix, "nextval(")
 	}
 }
 

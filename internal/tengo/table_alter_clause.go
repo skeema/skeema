@@ -682,7 +682,7 @@ func (cc ChangeComment) Clause(_ StatementModifiers) string {
 	// Note: mods.LaxComments is handled in TableDiff.alterStatement() rather than
 	// here, since that modifier's effect depends on whether anything else besides
 	// the comment is also changing
-	return fmt.Sprintf("COMMENT '%s'", EscapeValueForCreateTable(cc.NewComment))
+	return "COMMENT '" + EscapeValueForCreateTable(cc.NewComment) + "'"
 }
 
 ///// ChangeTablespace /////////////////////////////////////////////////////////
@@ -735,7 +735,7 @@ type ChangeStorageEngine struct {
 // Clause returns a clause of an ALTER TABLE statement that changes a table's
 // storage engine.
 func (cse ChangeStorageEngine) Clause(_ StatementModifiers) string {
-	return fmt.Sprintf("ENGINE=%s", cse.NewStorageEngine)
+	return "ENGINE=" + cse.NewStorageEngine
 }
 
 // Unsafe returns true if this clause is potentially destructive of data.

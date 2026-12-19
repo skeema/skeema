@@ -6,11 +6,12 @@ import (
 
 // Schema represents a database schema.
 type Schema struct {
-	Name      string     `json:"databaseName"`
-	CharSet   string     `json:"defaultCharSet"`
-	Collation string     `json:"defaultCollation"`
-	Tables    []*Table   `json:"tables,omitempty"`
-	Routines  []*Routine `json:"routines,omitempty"`
+	Name      string      `json:"databaseName"`
+	CharSet   string      `json:"defaultCharSet"`
+	Collation string      `json:"defaultCollation"`
+	Tables    []*Table    `json:"tables,omitempty"`
+	Sequences []*Sequence `json:"sequences,omitempty"`
+	Routines  []*Routine  `json:"routines,omitempty"`
 }
 
 // ObjectKey returns a value useful for uniquely refering to a Schema, for
@@ -89,6 +90,19 @@ func (s *Schema) routinesByNameAndType(ot ObjectType) map[string]*Routine {
 	return result
 }
 
+// SequencesByName returns a mapping of sequence names to Sequence struct
+// pointers, for all sequences in the schema.
+func (s *Schema) SequencesByName() map[string]*Sequence {
+	if s == nil {
+		return map[string]*Sequence{}
+	}
+	result := make(map[string]*Sequence, len(s.Sequences))
+	for _, seq := range s.Sequences {
+		result[seq.Name] = seq
+	}
+	return result
+}
+
 // Objects returns DefKeyers for all objects in the schema, excluding the schema
 // itself. The result is a map, keyed by ObjectKey (type+name).
 func (s *Schema) Objects() map[ObjectKey]DefKeyer {
@@ -108,7 +122,7 @@ func (s *Schema) Objects() map[ObjectKey]DefKeyer {
 // ObjectCount returns the number of objects in the schema, excluding the schema
 // itself.
 func (s *Schema) ObjectCount() int {
-	return len(s.Tables) + len(s.Routines)
+	return len(s.Tables) + len(s.Routines) + len(s.Sequences)
 }
 
 // StripMatches removes objects from s if they match any supplied pattern. The
@@ -124,6 +138,8 @@ func (s *Schema) StripMatches(removePatterns []ObjectPattern) {
 			s.Tables = stripMatchingObjects(s.Tables, pattern)
 		case ObjectTypeProc, ObjectTypeFunc:
 			s.Routines = stripMatchingObjects(s.Routines, pattern)
+		case ObjectTypeSequence:
+			s.Sequences = stripMatchingObjects(s.Sequences, pattern)
 		}
 	}
 }

@@ -92,10 +92,11 @@ type StatementModifiers struct {
 // SchemaDiff represents a set of differences between two database schemas,
 // encapsulating diffs of various different object types.
 type SchemaDiff struct {
-	FromSchema   *Schema
-	ToSchema     *Schema
-	TableDiffs   []*TableDiff   // a set of statements that, if run, would turn tables in FromSchema into ToSchema
-	RoutineDiffs []*RoutineDiff // " but for funcs and procs
+	FromSchema    *Schema
+	ToSchema      *Schema
+	TableDiffs    []*TableDiff    // a set of statements that, if run, would turn tables in FromSchema into ToSchema
+	RoutineDiffs  []*RoutineDiff  // " but for funcs and procs
+	SequenceDiffs []*SequenceDiff // " but for sequences
 }
 
 // NewSchemaDiff computes the set of differences between two database schemas.
@@ -111,6 +112,7 @@ func NewSchemaDiff(from, to *Schema) *SchemaDiff {
 
 	result.TableDiffs = compareTables(from, to)
 	result.RoutineDiffs = compareRoutines(from, to)
+	result.SequenceDiffs = compareSequences(from, to)
 	return result
 }
 
@@ -176,6 +178,9 @@ func (sd *SchemaDiff) ObjectDiffs() []ObjectDiff {
 	}
 	for _, rd := range sd.RoutineDiffs {
 		result = append(result, rd)
+	}
+	for _, sd := range sd.SequenceDiffs {
+		result = append(result, sd)
 	}
 	return result
 }

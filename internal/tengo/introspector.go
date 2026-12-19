@@ -54,12 +54,9 @@ var (
 	primaryIntrospectorFixups []introspectorFixup
 
 	// altTableTypeTasks are subtasks that are only called if at least one row in
-	// information_schema.tables has a table_type equal to the map key. For
-	// example, once MariaDB sequences are supported, this provides a mechanism
-	// for running the sequence introspectorTask, but only if any sequences are
-	// actually present in the schema. Note: no map entry for "BASE TABLE" is
-	// needed since this is the default table type. Ditto for "SYSTEM VERSIONED"
-	// which is handled by the same code path as "BASE TABLE" as a special case.
+	// information_schema.tables has a table_type equal to the map key. Note: no
+	// map entry is needed for "BASE TABLE", "SYSTEM VERSIONED", or "SEQUENCE" as
+	// these are all handled directly in introspectTables.
 	altTableTypeTasks = map[string]introspectorTask{}
 )
 
@@ -211,7 +208,7 @@ func showCreateObject(ctx context.Context, db *sql.DB, schema string, typ Object
 	}
 	// For stored objects, normalize newlines; also trim any trailing semicolon
 	// which may be present if object was created with multiStatements enabled
-	if typ != ObjectTypeTable {
+	if typ != ObjectTypeTable && typ != ObjectTypeSequence {
 		createStatement.String = strings.TrimSuffix(strings.ReplaceAll(createStatement.String, "\r\n", "\n"), ";")
 	}
 	return createStatement.String, err
