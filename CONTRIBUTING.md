@@ -40,9 +40,9 @@ Some PRs are merged but then are substantially rewritten by maintainers. This is
 
 ## Security issues
 
-If you believe you have found a serious security issue, open a [private security advisory](https://github.com/skeema/skeema/security/advisories/new) to discuss. Be sure to describe how the specific vulnerability actually affects Skeema, keeping in mind that Skeema is a command-line developer tool, not a server/daemon. We also run [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) in GitHub Actions on every commit, so problems in our dependency tree are generally already found quickly.
+See [SECURITY.md](SECURITY.md) for private vulnerability reporting information. Do not use public Issues for this.
 
-If the potential security issue is low severity, or if you are uncertain whether Skeema's call stack is even exposed to it, you may open a [public discussion](https://github.com/skeema/skeema/discussions) instead.
+If you have general questions about Skeema's security policy, feel free to ask in a public [discussion post](https://github.com/skeema/skeema/discussions), but only if it is possible to do so without revealing any specific vulnerability.
 
 ## Code cleanup / tech debt PRs
 
@@ -64,17 +64,19 @@ We do not currently have the resources to expand Skeema Community Edition to oth
 
 * We do not currently use an automated Golang source code linter, but we do review for stylistic concerns manually in PRs. Please try to match existing style and comment conventions, especially for exported functions/symbols, even in internal packages.
 
-* Code coverage is tracked via Coveralls, which will automatically comment on PRs with the coverage delta. Each PR should maintain or improve the current coverage percentage, unless there's a compelling reason otherwise.
+* Code coverage is tracked via Coveralls, which will automatically comment on PRs with the coverage delta. Each PR should maintain or improve the current coverage percentage if reasonably possible.
 
 * Tests can be run locally as well, no need to wait for CI. By default, `go test` will run Skeema's unit tests, but not integration tests. The integration tests require Docker, and you can use the `SKEEMA_TEST_IMAGES` env var to control which DBMS flavors/versions are tested against. Some examples of local test invocations:
-  * Run unit tests, and integration tests against MySQL 8.4, for the package in the current directory: `SKEEMA_TEST_IMAGES=mysql:8.4 go test -v`
-  * Run unit tests, and integration tests against Percona Server 8.0 and 8.4, for current dir and its subdirs: `SKEEMA_TEST_IMAGES=percona:8.0,percona:8.4 go test -v -p 1 ./...`
-  * Re-run a specific failing integration test, in this example just `SkeemaIntegrationSuite.TestPullHandler` on MariaDB 11.8: `SKEEMA_TEST_IMAGES=mariadb:11.8 go test -v -run Integ/Pull`
+  * Run unit tests, and integration tests against MySQL 8.4 and 9.7, for the package in the current directory: `SKEEMA_TEST_IMAGES=mysql:8.4,mysql:9.7 go test -v`
+  * Run unit tests, and integration tests against Percona Server 8.4, for current dir and its subdirs: `SKEEMA_TEST_IMAGES=percona:8.4 go test -v -p 1 ./...`
+  * Re-run a specific failing integration test, in this example just `SkeemaIntegrationSuite.TestPullHandler` on MariaDB 12.3: `SKEEMA_TEST_IMAGES=mariadb:12.3 go test -v -run Integ/Pull`
 
-* The first time you run integration tests against a given flavor/version, it may be a bit slow, since the corresponding image will be fetched from DockerHub automatically.
+* The first time you locally run integration tests against a given flavor/version, it may be a bit slow, since the corresponding image will be fetched from DockerHub automatically.
 
 * Database server integration test containers use tmpfs for their data directory, to avoid any disk writes. By default, these containers are removed after the integration test suite completes on a per-package basis. This behavior can be configured using the `SKEEMA_TEST_CLEANUP` env var. To keep containers running after test completion, set `SKEEMA_TEST_CLEANUP=none`. To stop containers (but not remove them entirely), set `SKEEMA_TEST_CLEANUP=stop`; however due to the tmpfs mount, the database server will automatically be reinitialized from scratch upon the container being restarted.
 
-* The test suites never remove *images*, nor update their tags. For example, with `SKEEMA_TEST_IMAGES=mysql:8.0`, the *current latest* MySQL 8.0 image is fetched initially, and then continues to be used in the future; in other words, the point release is effectively frozen at whatever was fetched. To force usage of a newer point release, you must use `docker image rm` as needed. This is also useful if you no longer need an image and wish to reclaim disk space on the host.
+* The test suites never remove *images*, nor update their tags. For example, with `SKEEMA_TEST_IMAGES=mysql:9.7`, the *current latest* MySQL 9.7 image is fetched initially, and then continues to be used in the future; in other words, the point release is effectively frozen at whatever was fetched. To force usage of a newer point release, you must use `docker image rm` as needed. This is also useful if you no longer need an image and wish to reclaim disk space on the host.
 
-* For each integration subtest, STDOUT and STDERR output is buffered and suppressed. If the subtest passes, the output is discarded. If the subtest fails or is skipped, any test log annotations (e.g. reason for failure/skip) will be displayed first, followed by the full buffered output.
+* For each integration subtest, STDOUT and STDERR output is buffered and suppressed by default. If the subtest passes, the output is discarded. If the subtest fails or is skipped, any test log annotations (e.g. reason for failure/skip) will be displayed first, followed by the full buffered output. This behavior can be configured: set `SKEEMA_TEST_VERBOSE=1` to display STDOUT and STDERR output even when tests pass.
+
+* Some slow edge-case tests are skipped by default, unless an env var is enabled. For example, to run tests involving [the server's `lower_case_table_names` variable](https://www.skeema.io/blog/2022/06/07/lower-case-table-names/), set `SKEEMA_TEST_LCTN=1`.
