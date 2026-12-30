@@ -249,10 +249,13 @@ func ExecLogicalSchema(logicalSchema *fs.LogicalSchema, opts Options) (_ *Schema
 	// cause subsequent statements to be executed individually under
 	// multiStatements, when the user's intention was for them to be part of a
 	// stored program body as per DELIMITER usage.
-	var creates, chunkableCreates []*tengo.Statement
+	var creates, chunkableCreates, createSequences []*tengo.Statement
 	expectedObjectCount := len(logicalSchema.Creates)
 	for key, stmt := range logicalSchema.Creates {
-		if opts.CreateChunkSize > 1 && key.Type == tengo.ObjectTypeTable {
+		// Separate out sequences since they must all be created prior to any tables
+		if key.Type == tengo.ObjectTypeSequence {
+			createSequences = append(createSequences, stmt)
+		} else if opts.CreateChunkSize > 1 && key.Type == tengo.ObjectTypeTable {
 			chunkableCreates = append(chunkableCreates, stmt)
 		} else {
 			creates = append(creates, stmt)
@@ -315,6 +318,20 @@ func ExecLogicalSchema(logicalSchema *fs.LogicalSchema, opts Options) (_ *Schema
 		dbChunk.SetMaxIdleConns(opts.CreateThreads)
 	}
 	wsSchema.Timers.Init = time.Since(timerStart)
+	timerStart = time.Now()
+
+	// Create any sequences (MariaDB-only) first, so that any tables referencing
+	// them in DEFAULT clauses won't fail. For simplicity's sake, these are run
+	// sequentially, under the assumption it's rare to have a huge number of
+	// sequence objects. (If this isn't the case in your environment, please open a
+	// feature request issue so that this can be reevaluated!)
+	for _, stmt := range createSequences {
+		_, err := db.Exec(stmt.Body())
+		if err != nil {
+			wsSchema.Failures = append(wsSchema.Failures, wrapFailure(stmt, err))
+			expectedObjectCount--
+		}
+	}
 
 	// metaGroup coordinates spawning of two top-level goroutines: one for handling
 	// chunked CREATEs, and one for handling non-chunked CREATEs
@@ -328,7 +345,6 @@ func ExecLogicalSchema(logicalSchema *fs.LogicalSchema, opts Options) (_ *Schema
 	execGroup.SetLimit(opts.CreateThreads)
 
 	failuresChan := make(chan *StatementError)
-	timerStart = time.Now()
 
 	execSingleCreate := func(stmt *tengo.Statement, ifNotExists bool) {
 		var body string

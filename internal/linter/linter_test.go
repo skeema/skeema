@@ -65,7 +65,13 @@ func (s *LinterIntegrationSuite) BeforeTest(t *testing.T) {
 // comments indicating which annotations are expected to be found on a given
 // given line. See expectedAnnotations() for more information.
 func (s LinterIntegrationSuite) TestCheckSchema(t *testing.T) {
-	dir := getDir(t, "testdata/validcfg")
+	// Skip CREATE SEQUENCE in MySQL, which lacks support for them
+	var cliOpts []string
+	if !s.d.Flavor().IsMariaDB() {
+		cliOpts = []string{"--ignore-sequence=."}
+	}
+	dir := getDir(t, "testdata/validcfg", cliOpts...)
+
 	// Set all non-hidden rules to warning level
 	forceRulesWarning(dir.Config)
 	opts, err := OptionsForDir(dir)

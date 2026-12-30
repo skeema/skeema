@@ -90,6 +90,9 @@ func NewTempSchema(opts Options) (_ *TempSchema, retErr error) {
 		if err := ts.inst.DropRoutinesInSchema(ts.schemaName, dropOpts); err != nil {
 			return nil, fmt.Errorf("Cannot drop existing temp schema routines on %s: %s", ts.inst, err)
 		}
+		if err := ts.inst.DropSequencesInSchema(ts.schemaName, dropOpts); err != nil { // no-op in MySQL
+			return nil, fmt.Errorf("Cannot drop existing temp schema sequences on %s: %s", ts.inst, err)
+		}
 		if err := ts.inst.AlterSchema(ts.schemaName, createOpts); err != nil {
 			return nil, fmt.Errorf("Cannot alter existing temp schema charset and collation on %s: %s", ts.inst, err)
 		}

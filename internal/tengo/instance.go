@@ -1012,9 +1012,6 @@ func (instance *Instance) DropRoutinesInSchema(schema string, opts BulkDropOptio
 			return err
 		}
 	}
-	if len(routineInfo) == 0 {
-		return nil
-	}
 
 	for chunk := range slices.Chunk(routineInfo, chunkSize) {
 		chunkStrings := make([]string, 0, len(chunk))
@@ -1039,14 +1036,66 @@ func (instance *Instance) DropRoutinesInSchema(schema string, opts BulkDropOptio
 	return nil
 }
 
+// DropSequencesInSchema drops all MariaDB sequences in a schema.
+func (instance *Instance) DropSequencesInSchema(schema string, opts BulkDropOptions) error {
+	if !instance.Flavor().IsMariaDB() {
+		return nil
+	}
+	db, err := instance.CachedConnectionPool("", opts.params())
+	if err != nil {
+		return fmt.Errorf("Error obtaining connection pool for dropping sequences in schema %s: %w", EscapeIdentifier(schema), err)
+	}
+
+	// Obtain sequence names
+	var names []string
+	if opts.Schema != nil {
+		names = make([]string, len(opts.Schema.Sequences))
+		for n, seq := range opts.Schema.Sequences {
+			names[n] = seq.Name
+		}
+	} else {
+		query := `SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_type = 'SEQUENCE'`
+		rows, err := db.Query(query, schema)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var name string
+		for rows.Next() {
+			if err := rows.Scan(&name); err != nil {
+				return err
+			}
+			names = append(names, name)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+
+	// Drop multiple sequences per statement to reduce the number of round-trips
+	for chunk := range slices.Chunk(names, max(opts.ChunkSize, 1)) {
+		escapedNames := make([]string, len(chunk))
+		for n := range chunk {
+			escapedNames[n] = EscapeIdentifier(schema) + "." + EscapeIdentifier(chunk[n])
+		}
+		_, err := db.Exec("DROP SEQUENCE " + strings.Join(escapedNames, ", "))
+		if err != nil {
+			return fmt.Errorf("Error dropping sequences in %s: %w", schema, err)
+		}
+	}
+	return nil
+}
+
 // tablesToPartitions returns a map whose keys are all tables in the schema
 // (whether partitioned or not), and values are either nil (if unpartitioned or
 // partitioned in a way that doesn't support DROP PARTITION) or a slice of
-// partition names (if using RANGE or LIST partitioning). Views are excluded
-// from the result.
+// partition names (if using RANGE or LIST partitioning). Views and sequences
+// are excluded from the result.
 func tablesToPartitions(db *sql.DB, schema string, flavor Flavor) (map[string][]string, error) {
-	// information_schema.partitions contains all tables (not just partitioned)
-	// and excludes views (which we don't want here anyway) in non-MySQL8+ flavors
+	// information_schema.partitions contains all tables, not just partitioned.
+	// In MySQL (but not MariaDB), it also includes views, which we want to remove
+	// from the result. Meanwhile in MariaDB, it also includes sequences, which
+	// likewise should be removed.
 	query := `
 		SELECT   SQL_BUFFER_RESULT
 		         table_name, partition_name, partition_method, subpartition_method,
@@ -1078,7 +1127,7 @@ func tablesToPartitions(db *sql.DB, schema string, flavor Flavor) (map[string][]
 			(strings.HasPrefix(method.String, "RANGE") || strings.HasPrefix(method.String, "LIST")) {
 			partitions[tableName] = append(partitions[tableName], partitionName.String)
 		}
-		// In MySQL 8, views are present here with a data_length of 0. Although InnoDB
+		// In MySQL, views are present here with a data_length of 0. Although InnoDB
 		// tables likely always have nonzero data_length, non-InnoDB tables do show up
 		// here with data_length of 0, so this alone isn't sufficient to identify
 		// specific views. However, if all rows have nonzero data_length, we know
@@ -1092,23 +1141,28 @@ func tablesToPartitions(db *sql.DB, schema string, flavor Flavor) (map[string][]
 	}
 
 	// MySQL's data dictionary actually includes views in I_S.partitions, so
-	// remove them explicitly.
+	// remove them explicitly. Ditto with MariaDB for sequences.
+	var filterQuery string
 	if checkViews && flavor.IsMySQL() {
-		query := `SELECT table_name FROM information_schema.views WHERE table_schema = ?`
-		rows, err := db.Query(query, schema)
+		filterQuery = `SELECT table_name FROM information_schema.views WHERE table_schema = ?`
+	} else if flavor.IsMariaDB() {
+		filterQuery = `SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_type = 'SEQUENCE'`
+	}
+	if filterQuery != "" {
+		rows, err := db.Query(filterQuery, schema)
 		if err != nil {
-			return nil, fmt.Errorf("Error querying information_schema.views: %w", err)
+			return nil, fmt.Errorf("Error querying information_schema: %w", err)
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var viewName string
-			if err := rows.Scan(&viewName); err != nil {
-				return nil, fmt.Errorf("Error querying information_schema.views: %w", err)
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				return nil, fmt.Errorf("Error querying information_schema: %w", err)
 			}
-			delete(partitions, viewName)
+			delete(partitions, name)
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("Error querying information_schema.views: %w", err)
+			return nil, fmt.Errorf("Error querying information_schema: %w", err)
 		}
 	}
 

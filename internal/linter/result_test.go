@@ -103,8 +103,15 @@ func TestBadConfigResult(t *testing.T) {
 }
 
 func (s LinterIntegrationSuite) TestResultAnnotateStatementErrors(t *testing.T) {
-	dir := getDir(t, "testdata/validcfg")
-	forceRulesWarning(dir.Config) // regardless of .skeema config, set everything to warning
+	// Skip CREATE SEQUENCE in MySQL, which lacks support for them
+	var cliOpts []string
+	if !s.d.Flavor().IsMariaDB() {
+		cliOpts = []string{"--ignore-sequence=."}
+	}
+	dir := getDir(t, "testdata/validcfg", cliOpts...)
+
+	// regardless of .skeema config, set everything to warning
+	forceRulesWarning(dir.Config)
 	opts, err := OptionsForDir(dir)
 	if err != nil {
 		t.Fatalf("Unexpected error from OptionsForDir: %v", err)
