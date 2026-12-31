@@ -143,29 +143,32 @@ func Exit(err error) {
 // displaying a user-friendly message and then exiting with code 2 (fatal
 // error).
 func panicHandler() {
-	if iface := recover(); iface != nil {
-		location := "unknown location"
-		pc := make([]uintptr, 10)
-		if n := runtime.Callers(2, pc); n > 0 {
-			pc = pc[:n] // remove invalid pcs before calling runtime.CallersFrames
-			frames := runtime.CallersFrames(pc)
-			for {
-				frame, more := frames.Next()
-				if !strings.Contains(frame.File, "runtime/") {
-					location = fmt.Sprintf("%s at %s:%d", frame.Function, frame.File, frame.Line)
-					break
-				}
-				if !more {
-					break
-				}
-			}
-		}
+	if v := recover(); v != nil {
+		location := panicLocation()
 		log.Debug(string(debug.Stack()))
 		messages := []string{
-			fmt.Sprintf("Uncaught panic in %s: %v", location, iface),
+			fmt.Sprintf("Uncaught panic in %s: %v", location, v),
 			"This situation indicates a bug in Skeema. Use --debug to view full stack trace.",
 			"Please file an issue report at https://github.com/skeema/skeema/issues with any available background information.",
 		}
 		Exit(errors.New(strings.Join(messages, "\n")))
 	}
+}
+
+func panicLocation() string {
+	pc := make([]uintptr, 10)
+	if n := runtime.Callers(3, pc); n > 0 {
+		pc = pc[:n] // remove invalid pcs before calling runtime.CallersFrames
+		frames := runtime.CallersFrames(pc)
+		for {
+			frame, more := frames.Next()
+			if !strings.Contains(frame.File, "runtime/") {
+				return fmt.Sprintf("%s at %s:%d", frame.Function, frame.File, frame.Line)
+			}
+			if !more {
+				break
+			}
+		}
+	}
+	return "unknown location"
 }

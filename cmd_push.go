@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"runtime/debug"
 	"sync"
+	"testing"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/skeema/mybase"
@@ -111,10 +114,27 @@ func PushHandler(cfg *mybase.Config) error {
 	sum := applier.Result{SkipCount: skipCount}
 	var sumLock sync.Mutex
 
-	for n := range groups {
-		tg := groups[n] // avoid loop iteration variable in closure below
-		g.Go(func() error {
-			defer panicHandler()
+	for _, tg := range groups {
+		g.Go(func() (retErr error) {
+			// Ensure panics are handled in each push worker goroutine; normally this
+			// uses the normal panicHandler from exit.go, but in tests it's more useful
+			// to gracefully return an error
+			handlePanic := panicHandler
+			if testing.Testing() {
+				handlePanic = func() {
+					if v := recover(); v != nil {
+						log.Debug(string(debug.Stack()))
+						location := panicLocation()
+						if err, ok := v.(error); ok {
+							retErr = fmt.Errorf("Uncaught panic in %s: %w", location, err)
+						} else {
+							retErr = fmt.Errorf("Uncaught panic in %s: %v", location, v)
+						}
+					}
+				}
+			}
+			defer handlePanic()
+
 			for _, t := range tg {
 				select {
 				case <-ctx.Done():

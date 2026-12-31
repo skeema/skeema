@@ -509,7 +509,7 @@ func (s SkeemaIntegrationSuite) TestDiffHandler(t *testing.T) {
 	// Confirm --brief works as expected
 	defer func() {
 		// --brief manipulates the log level, so we must restore it after
-		log.SetLevel(log.DebugLevel)
+		log.SetLevel(log.InfoLevel)
 	}()
 	r, w, err := os.Pipe()
 	if err != nil {
