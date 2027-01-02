@@ -3,6 +3,7 @@ package applier
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
@@ -213,10 +214,11 @@ func getConnectParams(diff tengo.ObjectDiff, config *mybase.Config) string {
 }
 
 // Execute runs the DDL statement, either by running a SQL query against a DB,
-// or shelling out to an external program, as appropriate.
-func (ddl *DDLStatement) Execute() error {
+// or shelling out to an external program, as appropriate. Output from an
+// external program is written to stdout and stderr.
+func (ddl *DDLStatement) Execute(stdout, stderr io.Writer) error {
 	if ddl.shellOut != nil {
-		return ddl.shellOut.Run()
+		return ddl.shellOut.WithStdout(stdout).WithStderr(stderr).Run()
 	}
 	db, err := ddl.instance.CachedConnectionPool(ddl.schemaName, ddl.connectParams)
 	if err != nil {
