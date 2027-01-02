@@ -162,9 +162,7 @@ func (w *prefixedLineWriter) Write(p []byte) (int, error) {
 	for _, b := range p {
 		switch b {
 		case '\r':
-			if len(w.buf) > 0 {
-				w.flushLocked()
-			}
+			w.flushLocked()
 			w.afterCR = true
 		case '\n':
 			if !w.afterCR {

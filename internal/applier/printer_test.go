@@ -57,6 +57,21 @@ func TestPrefixedLineWriter(t *testing.T) {
 			flush:    true,
 			expected: "P: a\n",
 		},
+		{
+			name:     "CRLF blank line between lines preserved",
+			writes:   []string{"x\r\n\r\ny\r\n"},
+			expected: "P: x\nP: \nP: y\n",
+		},
+		{
+			name:     "leading CRLF blank line preserved",
+			writes:   []string{"\r\nHello\n"},
+			expected: "P: \nP: Hello\n",
+		},
+		{
+			name:     "CR and LF split across separate writes",
+			writes:   []string{"abc\r", "\ndef\n"},
+			expected: "P: abc\nP: def\n",
+		},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
