@@ -19,6 +19,7 @@ type Command struct {
 	workingDir       string
 	env              []string  // if nil, defaults to current process's environment
 	stdin            io.Reader // if nil, defaults to os.Stdin
+	stdout           io.Writer // if nil, defaults to os.Stdout
 	stderr           io.Writer // if nil, defaults to os.Stderr unless RunCaptureCombined is used
 	timeout          time.Duration
 	cancelFunc       context.CancelFunc
@@ -46,6 +47,12 @@ func (c Command) WithWorkingDir(dir string) *Command {
 // WithStdin returns a copy of c which will use r for standard input.
 func (c Command) WithStdin(r io.Reader) *Command {
 	c.stdin = r
+	return &c
+}
+
+// WithStdout returns a copy of c which will use w for standard output.
+func (c Command) WithStdout(w io.Writer) *Command {
+	c.stdout = w
 	return &c
 }
 
@@ -167,10 +174,11 @@ func (c *Command) String() string {
 }
 
 // Run shells out to the external command and blocks until it completes. It
-// returns an error if one occurred. STDOUT will go to the parent process's
-// STDOUT. Behavior of STDIN and STDERR depend on whether WithStdin and/or
-// WithStderr have been called, respectively; if not, they will also default
-// to those of the parent process.
+// returns an error if one occurred. Behavior of STDIN, STDOUT, and STDERR
+// depend on whether WithStdin, WithStdout, and/or WithStderr have been called,
+// respectively; if not, they will default to those of the parent process. Any
+// supplied writer that buffers output and provides a Flush() error method will
+// be flushed before Run returns.
 func (c *Command) Run() error {
 	if c.command == "" {
 		return errors.New("Attempted to shell out to an empty command string")
@@ -188,29 +196,50 @@ func (c *Command) Run() error {
 	} else {
 		cmd.Stdin = os.Stdin
 	}
+	if c.stdout != nil {
+		cmd.Stdout = c.stdout
+	} else {
+		cmd.Stdout = os.Stdout
+	}
 	if c.stderr != nil {
 		cmd.Stderr = c.stderr
 	} else {
 		cmd.Stderr = os.Stderr
 	}
-	cmd.Stdout = os.Stdout
-	return cmd.Run()
+	err = cmd.Run()
+	flushOutputWriter(cmd.Stdout)
+	flushOutputWriter(cmd.Stderr)
+	return err
+}
+
+// flushOutputWriter calls Flush on w if it buffers output.
+func flushOutputWriter(w io.Writer) {
+	if flusher, ok := w.(interface{ Flush() error }); ok {
+		_ = flusher.Flush()
+	}
 }
 
 // RunCapture shells out to the external command and blocks until it completes.
 // It returns the command's STDOUT output as a single string. Behavior of
 // STDIN and STDERR depend on whether WithStdin and/or WithStderr have been
 // called, respectively; if not, they will default to those of the parent
-// process.
+// process. If c.WithStdout was called, an error is returned.
 func (c *Command) RunCapture() (string, error) {
+	if c.stdout != nil && c.stdout != os.Stdout {
+		return "", errors.New("Attempted to call RunCapture on a Command that already has STDOUT redirection enabled")
+	}
 	return c.runCapture(false)
 }
 
 // RunCaptureCombined shells out to the external command and blocks until it
 // completes. It returns the command's combined STDOUT and STDERR output as a
 // single string. STDIN is redirected from the parent process, unless
-// c.WithStdin was called. If c.WithStderr was called, an error is returned.
+// c.WithStdin was called. If c.WithStdout or c.WithStderr was called, an error
+// is returned.
 func (c *Command) RunCaptureCombined() (string, error) {
+	if c.stdout != nil && c.stdout != os.Stdout {
+		return "", errors.New("Attempted to call RunCaptureCombined on a Command that already has STDOUT redirection enabled")
+	}
 	if c.stderr != nil && c.stderr != os.Stderr {
 		return "", errors.New("Attempted to call RunCaptureCombined on a Command that already has STDERR redirection enabled")
 	}
@@ -220,8 +249,12 @@ func (c *Command) RunCaptureCombined() (string, error) {
 // RunCaptureSeparate shells out to the external command and blocks until it
 // completes. It returns the command's combined STDOUT and STDERR output each
 // as separate strings. STDIN is redirected from the parent process, unless
-// c.WithStdin was called. If c.WithStderr was called, an error is returned.
+// c.WithStdin was called. If c.WithStdout or c.WithStderr was called, an error
+// is returned.
 func (c *Command) RunCaptureSeparate() (string, string, error) {
+	if c.stdout != nil && c.stdout != os.Stdout {
+		return "", "", errors.New("Attempted to call RunCaptureSeparate on a Command that already has STDOUT redirection enabled")
+	}
 	if c.stderr != nil && c.stderr != os.Stderr {
 		return "", "", errors.New("Attempted to call RunCaptureSeparate on a Command that already has STDERR redirection enabled")
 	}

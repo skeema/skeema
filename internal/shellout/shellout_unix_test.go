@@ -3,6 +3,7 @@
 package shellout
 
 import (
+	"bufio"
 	"reflect"
 	"strings"
 	"testing"
@@ -33,6 +34,42 @@ func TestRun(t *testing.T) {
 		t.Errorf("Unexpected non-nil err: %v", err)
 	} else if outstr := strings.TrimSpace(out.String()); outstr != "5" {
 		t.Errorf("Expected STDERR output to be \"5\", instead found %q", outstr)
+	}
+}
+
+func TestRunWithStdout(t *testing.T) {
+	var stdout, stderr strings.Builder
+	if err := New("echo hello; echo oops 1>&2").WithStdout(&stdout).WithStderr(&stderr).Run(); err != nil {
+		t.Errorf("Unexpected error from Run(): %v", err)
+	}
+	if stdout.String() != "hello\n" {
+		t.Errorf("Expected STDOUT output to be \"hello\\n\", instead found %q", stdout.String())
+	}
+	if stderr.String() != "oops\n" {
+		t.Errorf("Expected STDERR output to be \"oops\\n\", instead found %q", stderr.String())
+	}
+
+	// Buffered writers should be flushed before Run returns
+	var buf strings.Builder
+	buffered := bufio.NewWriter(&buf)
+	if err := New("echo hello").WithStdout(buffered).Run(); err != nil {
+		t.Errorf("Unexpected error from Run(): %v", err)
+	}
+	if buf.String() != "hello\n" {
+		t.Errorf("Expected Run to flush STDOUT writer, instead found %q", buf.String())
+	}
+
+	// Capture methods should reject WithStdout
+	out := &strings.Builder{}
+	c := New("echo hello").WithStdout(out)
+	if _, err := c.RunCapture(); err == nil {
+		t.Error("Expected RunCapture to return an error when WithStdout was used, but err was nil")
+	}
+	if _, err := c.RunCaptureCombined(); err == nil {
+		t.Error("Expected RunCaptureCombined to return an error when WithStdout was used, but err was nil")
+	}
+	if _, _, err := c.RunCaptureSeparate(); err == nil {
+		t.Error("Expected RunCaptureSeparate to return an error when WithStdout was used, but err was nil")
 	}
 }
 

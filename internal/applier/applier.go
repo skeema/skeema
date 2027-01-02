@@ -4,6 +4,7 @@ package applier
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -26,7 +27,9 @@ type ClientState struct {
 // PlannedStatement represents a SQL statement that is targeted for a specific
 // database instance and schema name.
 type PlannedStatement interface {
-	Execute() error
+	// Execute runs the statement, writing any output from external commands to
+	// stdout and stderr.
+	Execute(stdout, stderr io.Writer) error
 	Statement() string
 	ClientState() ClientState
 }
@@ -60,7 +63,8 @@ func (plan *Plan) Run(printer Printer) (skipCount int) {
 	for i, stmt := range plan.Statements {
 		printer.Print(stmt)
 		if !dryRun {
-			if err := stmt.Execute(); err != nil {
+			stdout, stderr := printer.ExternalOutput(stmt.ClientState().InstanceName)
+			if err := stmt.Execute(stdout, stderr); err != nil {
 				log.Errorf("Error running SQL statement on %s: %s\nFull SQL statement: %s%s", plan.Target, err, stmt.Statement(), stmt.ClientState().Delimiter)
 				skipCount = len(plan.Statements) - i
 				if skipCount > 1 {
